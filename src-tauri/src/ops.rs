@@ -934,19 +934,34 @@ impl Operation {
 /// The most points `select` takes.
 pub const MAX_SELECT_POINTS: usize = 32;
 
+/// How `select` shapes what it cuts out: as one object (`single`), and with
+/// the edge controls of remove background. The default changes nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SelectShape {
+    /// Treat everything selected as one object: the line the model can
+    /// leave where two objects meet (a bottle and its box) is closed, and
+    /// the inside is made opaque.
+    pub single: bool,
+    pub shift: Option<f32>,
+    pub hardness: Option<f32>,
+    pub smooth: Option<f32>,
+}
+
 /// The query for `select`: each point clicked as `point=x,y`, in the photo's
-/// pixels, and which of the model's answers to take.
+/// pixels, which of the model's answers to take, and how to shape it.
 ///
 /// `size` is the photo's, when it is known: a point outside it is refused
 /// here instead of by the API.
 pub fn select_query(
     points: &[[f32; 2]],
     pick: Option<Pick>,
+    shape: SelectShape,
     size: Option<(u32, u32)>,
 ) -> Result<Vec<(String, String)>, InvalidOperation> {
     if points.is_empty() {
         return invalid("Click the object to cut out first.");
     }
+    check_edge(shape.shift, shape.hardness, shape.smooth)?;
     if points.len() > MAX_SELECT_POINTS {
         return invalid("An object can be marked with 32 points at most.");
     }
@@ -967,6 +982,12 @@ pub fn select_query(
         ));
     }
     push(&mut q, "pick", pick.map(Pick::as_str));
+    // Sent only when asked for, so that without them the request is what an
+    // engine from before them takes.
+    push(&mut q, "single", shape.single.then_some("true"));
+    push(&mut q, "shift", edge(shape.shift));
+    push(&mut q, "hardness", edge(shape.hardness));
+    push(&mut q, "smooth", edge(shape.smooth));
     Ok(q)
 }
 
@@ -1451,11 +1472,18 @@ mod tests {
 
     #[test]
     fn select_sends_each_click_as_a_point() {
-        let q = select_query(&[[320.4, 240.9]], None, Some((640, 480))).unwrap();
+        let q = select_query(
+            &[[320.4, 240.9]],
+            None,
+            SelectShape::default(),
+            Some((640, 480)),
+        )
+        .unwrap();
         assert_eq!(pairs(&q), [("point", "320,240")]);
         let q = select_query(
             &[[0.0, 0.0], [639.9, 479.9]],
             Some(Pick::Largest),
+            SelectShape::default(),
             Some((640, 480)),
         )
         .unwrap();
@@ -1464,10 +1492,16 @@ mod tests {
             [("point", "0,0"), ("point", "639,479"), ("pick", "largest")]
         );
         // Without a known size the API is left to judge the points.
-        let q = select_query(&[[5000.0, 10.0]], Some(Pick::Smallest), None).unwrap();
+        let q = select_query(
+            &[[5000.0, 10.0]],
+            Some(Pick::Smallest),
+            SelectShape::default(),
+            None,
+        )
+        .unwrap();
         assert_eq!(pairs(&q), [("point", "5000,10"), ("pick", "smallest")]);
 
-        assert!(select_query(&[], None, Some((640, 480))).is_err());
+        assert!(select_query(&[], None, SelectShape::default(), Some((640, 480))).is_err());
         for outside in [
             [640.0, 10.0],
             [10.0, 480.0],
@@ -1476,14 +1510,59 @@ mod tests {
             [10.0, f32::INFINITY],
         ] {
             assert!(
-                select_query(&[outside], None, Some((640, 480))).is_err(),
+                select_query(&[outside], None, SelectShape::default(), Some((640, 480))).is_err(),
                 "{outside:?}"
             );
         }
         let many = vec![[1.0, 1.0]; MAX_SELECT_POINTS];
-        assert_eq!(select_query(&many, None, None).unwrap().len(), 32);
+        assert_eq!(
+            select_query(&many, None, SelectShape::default(), None)
+                .unwrap()
+                .len(),
+            32
+        );
         let too_many = vec![[1.0, 1.0]; MAX_SELECT_POINTS + 1];
-        assert!(select_query(&too_many, None, None).is_err());
+        assert!(select_query(&too_many, None, SelectShape::default(), None).is_err());
+    }
+
+    #[test]
+    fn select_as_one_object_with_a_crisp_edge() {
+        let shape = SelectShape {
+            single: true,
+            shift: Some(-1.5),
+            hardness: Some(100.0),
+            smooth: Some(2.0),
+        };
+        let q = select_query(&[[10.0, 10.0]], None, shape, None).unwrap();
+        assert_eq!(
+            pairs(&q),
+            [
+                ("point", "10,10"),
+                ("single", "true"),
+                ("shift", "-1.5"),
+                ("hardness", "100"),
+                ("smooth", "2")
+            ]
+        );
+        // At 0 the edge controls are not sent.
+        let flat = SelectShape {
+            shift: Some(0.0),
+            hardness: Some(0.0),
+            smooth: Some(0.0),
+            ..SelectShape::default()
+        };
+        let q = select_query(&[[10.0, 10.0]], None, flat, None).unwrap();
+        assert_eq!(pairs(&q), [("point", "10,10")]);
+        let rough = SelectShape {
+            hardness: Some(101.0),
+            ..SelectShape::default()
+        };
+        assert_eq!(
+            select_query(&[[10.0, 10.0]], None, rough, None)
+                .unwrap_err()
+                .to_string(),
+            "The edge hardness goes from 0 to 100."
+        );
     }
 
     #[test]

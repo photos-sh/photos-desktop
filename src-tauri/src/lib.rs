@@ -31,7 +31,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::api::Account;
-use crate::batch::plan::IMAGE_EXTENSIONS;
+use crate::batch::plan::dialog_extensions;
 use crate::batch::{BatchEvents, BatchItem, BatchSnapshot, BatchSummary, Estimate};
 use crate::core::{AppError, Catalog, Core, EditorTool};
 use crate::editor::EditorSnapshot;
@@ -115,12 +115,14 @@ async fn catalog(core: Shared<'_>) -> Answer<Catalog> {
 #[tauri::command]
 async fn pick_images(window: WebviewWindow) -> Answer<Vec<String>> {
     blocking(move || {
+        let extensions = dialog_extensions();
+        let extensions: Vec<&str> = extensions.iter().map(String::as_str).collect();
         window
             .dialog()
             .file()
             .set_parent(&window)
             .set_title("Add photos")
-            .add_filter("Photos", IMAGE_EXTENSIONS)
+            .add_filter("Photos", &extensions)
             .blocking_pick_files()
             .unwrap_or_default()
             .into_iter()
@@ -133,12 +135,14 @@ async fn pick_images(window: WebviewWindow) -> Answer<Vec<String>> {
 #[tauri::command]
 async fn pick_image(window: WebviewWindow) -> Answer<Option<String>> {
     blocking(move || {
+        let extensions = dialog_extensions();
+        let extensions: Vec<&str> = extensions.iter().map(String::as_str).collect();
         window
             .dialog()
             .file()
             .set_parent(&window)
             .set_title("Open a photo")
-            .add_filter("Photos", IMAGE_EXTENSIONS)
+            .add_filter("Photos", &extensions)
             .blocking_pick_file()
             .and_then(picked)
     })

@@ -9,10 +9,10 @@
   import { explain } from "../lib/errors";
   import { dimensions, fileSize, plural, typeName } from "../lib/format";
   import { nav } from "../lib/nav.svelte";
-  import { FORMATS, build, newDraft, problem } from "../lib/operations";
+  import { EDGES, FORMATS, build, edgesProblem, newDraft, problem } from "../lib/operations";
   import { preview } from "../lib/preview";
   import type { Session } from "../lib/session.svelte";
-  import type { Format, OperationKind, Readings, SelectPick, Severity } from "../lib/types";
+  import type { Format, OperationKind, Readings, SelectPick, SelectShape, Severity } from "../lib/types";
 
   interface Props {
     editor: EditorStore;
@@ -72,6 +72,7 @@
   });
   let eraseFormat = $state<Format | "">("");
   let selectPick = $state<SelectPick>("auto");
+  let selectShape = $state<SelectShape>({ single: false, shift: null, hardness: null, smooth: null });
   let checkMarketplace = $state("");
   let checkSubject = $state(false);
   let checkText = $state(false);
@@ -89,7 +90,10 @@
   let issue = $derived.by(() => {
     if (!session.hasKey) return "Add your API key in Settings to use the tools.";
     if (tool === "erase") return editor.strokes.length === 0 ? "Paint over what should go, then erase." : null;
-    if (tool === "select") return editor.points.length === 0 ? "Click the object in the photo, then cut it out." : null;
+    if (tool === "select") {
+      if (editor.points.length === 0) return "Click the object in the photo, then cut it out.";
+      return edgesProblem((edge) => selectShape[edge.field]);
+    }
     if (tool === "check") return null;
     return problem(draft);
   });
@@ -99,7 +103,7 @@
     if (tool === "erase") void editor.erase(eraseFormat === "" ? null : eraseFormat);
     else if (tool === "check") void editor.check(checkMarketplace === "" ? null : checkMarketplace, checkSubject, checkText);
     else if (tool === "select") {
-      void editor.select(selectPick).then((ok) => {
+      void editor.select(selectPick, $state.snapshot(selectShape)).then((ok) => {
         if (ok) void session.refreshAccount();
       });
     } else {
@@ -277,7 +281,42 @@
                   <option value="largest">Take the whole it belongs to</option>
                 </select>
               </div>
-              <p class="help">On large photos the edges are softer than Remove background's, and hair is not followed.</p>
+              <div class="field">
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    aria-describedby="editor-select-single-help"
+                    bind:checked={selectShape.single}
+                    disabled={busy}
+                  /> One object
+                </label>
+                <span class="help" id="editor-select-single-help">
+                  Treat everything selected as one object, such as a bottle in front of its box: the line the model
+                  can leave between them is closed, and the inside is made solid.
+                </span>
+              </div>
+              {#each EDGES as edge (edge.field)}
+                <div class="field">
+                  <label for="editor-select-{edge.field}">{edge.label}</label>
+                  <input
+                    class="input"
+                    id="editor-select-{edge.field}"
+                    type="number"
+                    min={edge.min}
+                    max={edge.max}
+                    step={edge.step}
+                    placeholder="0"
+                    aria-describedby="editor-select-{edge.field}-help"
+                    bind:value={selectShape[edge.field]}
+                    disabled={busy}
+                  />
+                  <span class="help" id="editor-select-{edge.field}-help">{edge.help}</span>
+                </div>
+              {/each}
+              <p class="help">
+                On large photos the edges are softer than Remove background's unless Edge hardness is set, and hair is
+                not followed.
+              </p>
             {:else if tool === "check"}
               <div class="field">
                 <label for="editor-check-marketplace">Check against</label>

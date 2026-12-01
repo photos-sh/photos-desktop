@@ -13,6 +13,7 @@ import type {
   OperationKind,
   Position,
   Recipe,
+  SelectShape,
   Shadow,
   TextRegion,
   VectorMode,
@@ -463,11 +464,34 @@ function isSet(n: number | null): n is number {
 /** What is wrong with a cutout's edge controls, a recipe's or remove
  *  background's own. An empty field is 0. */
 function edgeProblem(draft: Draft, recipe: boolean): string | null {
+  return edgesProblem((edge) => draft[recipe ? edge.recipeField : edge.field]);
+}
+
+/** What is wrong with edge controls, each read by `value`. An empty field is 0. */
+export function edgesProblem(value: (edge: EdgeControl) => number | null): string | null {
   for (const edge of EDGES) {
-    const value = draft[recipe ? edge.recipeField : edge.field];
-    if (value != null && !within(value, edge.min, edge.max)) return edge.outside;
+    const n = value(edge);
+    if (n != null && !within(n, edge.min, edge.max)) return edge.outside;
   }
   return null;
+}
+
+/** Select object's shape as it is sent: `single` only when on, an edge
+ *  control only when set, so that without them the request is what an
+ *  engine from before them takes. */
+export function selectShape(shape: SelectShape): {
+  single?: true;
+  shift?: number;
+  hardness?: number;
+  smooth?: number;
+} {
+  const sent: ReturnType<typeof selectShape> = {};
+  if (shape.single) sent.single = true;
+  for (const edge of EDGES) {
+    const n = shape[edge.field];
+    if (isSet(n)) sent[edge.field] = n;
+  }
+  return sent;
 }
 
 const COLOUR = /^#[0-9a-f]{6}$/i;

@@ -425,6 +425,25 @@ fn the_editors_tools_as_the_window_sends_them() {
         EditorTool::Select {
             points: vec![[12.5, 7.0], [3.0, 4.0]],
             pick: Some(Pick::Smallest),
+            single: false,
+            shift: None,
+            hardness: None,
+            smooth: None,
+        }
+    );
+    let tool: EditorTool = serde_json::from_str(
+        r#"{"tool":"select","points":[[1,2]],"single":true,"hardness":100,"shift":-1.5}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        tool,
+        EditorTool::Select {
+            points: vec![[1.0, 2.0]],
+            pick: None,
+            single: true,
+            shift: Some(-1.5),
+            hardness: Some(100.0),
+            smooth: None,
         }
     );
     let tool: EditorTool = serde_json::from_str(
@@ -482,6 +501,10 @@ async fn the_editor_cuts_out_the_object_at_a_click() {
         .editor_apply(EditorTool::Select {
             points: vec![[20.6, 15.2], [39.9, 29.9]],
             pick: Some(Pick::Largest),
+            single: false,
+            shift: None,
+            hardness: None,
+            smooth: None,
         })
         .await
         .unwrap();
@@ -505,6 +528,10 @@ async fn the_editor_cuts_out_the_object_at_a_click() {
         .editor_apply(EditorTool::Select {
             points: vec![[20.0, 3.0]],
             pick: None,
+            single: false,
+            shift: None,
+            hardness: None,
+            smooth: None,
         })
         .await
         .unwrap_err();
@@ -514,6 +541,10 @@ async fn the_editor_cuts_out_the_object_at_a_click() {
         .editor_apply(EditorTool::Select {
             points: vec![],
             pick: None,
+            single: false,
+            shift: None,
+            hardness: None,
+            smooth: None,
         })
         .await
         .unwrap_err();
@@ -525,6 +556,10 @@ async fn the_editor_cuts_out_the_object_at_a_click() {
         .editor_apply(EditorTool::Select {
             points: vec![[1.0, 1.0]],
             pick: None,
+            single: false,
+            shift: None,
+            hardness: None,
+            smooth: None,
         })
         .await
         .unwrap_err();

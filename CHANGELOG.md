@@ -6,6 +6,30 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-30
+
+### Added
+
+- **One object**, **Edge shift**, **Edge hardness** and **Edge smoothing** in
+  the editor's **Select object**. *One object* treats everything selected as
+  one object: when the model sees a bottle in front of its box as two, it
+  can leave a faint line between them, which Edge hardness turns into a cut;
+  with *One object* that line and narrow gaps are closed and the inside is
+  made solid, while the outline stays where it was. The edge controls work
+  as in remove background, and make Select's soft edge crisp. Each is off or
+  0 by default, and then the app sends nothing for it, so the request is
+  what it was in 1.4.0; otherwise it sends `single=true`, `shift`,
+  `hardness` or `smooth`. A value outside its range is refused before
+  anything is sent. They need the Photos.sh API of 30 November 2026 or
+  later; an older engine refuses a request that has one with a 400.
+
+### Fixed
+
+- On Linux, **Add photos** and **Open a photo** now list photos whose
+  extension is upper case, such as the `IMG_0001.JPG` files cameras write.
+  The GTK file dialog matches its filter case-sensitively, so before this
+  fix it showed only `.jpg`, `.png` and other lower-case names.
+
 ## [1.4.0] - 2026-11-23
 
 ### Added

@@ -18,7 +18,9 @@ use crate::batch::{
 use crate::editor::{EditorError, EditorSession, EditorSnapshot};
 use crate::keychain::{KeyError, KeyStatus, KeyVault, SecretStore};
 use crate::mask::{MaskError, Stroke, mask_png};
-use crate::ops::{Format, InvalidOperation, Operation, Pick, check_query, select_query};
+use crate::ops::{
+    Format, InvalidOperation, Operation, Pick, SelectShape, check_query, select_query,
+};
 use crate::preview::{self, Picture, PreviewError};
 use crate::settings::{Settings, SettingsError};
 
@@ -130,6 +132,16 @@ pub enum EditorTool {
         points: Vec<[f32; 2]>,
         #[serde(default)]
         pick: Option<Pick>,
+        /// Treat everything selected as one object.
+        #[serde(default)]
+        single: bool,
+        /// The edge controls of remove background.
+        #[serde(default)]
+        shift: Option<f32>,
+        #[serde(default)]
+        hardness: Option<f32>,
+        #[serde(default)]
+        smooth: Option<f32>,
     },
 }
 
@@ -445,11 +457,24 @@ impl Core {
                 };
                 ("Erase".to_string(), "/v1/erase", query, vec![mask])
             }
-            EditorTool::Select { points, pick } => {
+            EditorTool::Select {
+                points,
+                pick,
+                single,
+                shift,
+                hardness,
+                smooth,
+            } => {
                 // The points are in the current picture's pixels; when its
                 // size is not known here, the API judges them.
                 let size = self.with_editor(|e| Ok(e.current_size()))?;
-                let query = select_query(points, *pick, size)?;
+                let shape = SelectShape {
+                    single: *single,
+                    shift: *shift,
+                    hardness: *hardness,
+                    smooth: *smooth,
+                };
+                let query = select_query(points, *pick, shape, size)?;
                 ("Select object".to_string(), "/v1/select", query, Vec::new())
             }
         };

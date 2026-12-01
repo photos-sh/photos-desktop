@@ -19,6 +19,18 @@ pub const IMAGE_EXTENSIONS: &[&str] = &[
 /// The folder results go to by default, beside the first source.
 pub const OUTPUT_DIR_NAME: &str = "photos-sh";
 
+/// The extensions to give a native file dialog's filter. GTK matches filter
+/// patterns case-sensitively, so on Linux `*.jpg` alone hides the
+/// `IMG_0001.JPG` files cameras write; add the upper-case forms there.
+/// Windows and macOS already ignore case.
+pub fn dialog_extensions() -> Vec<String> {
+    let mut extensions: Vec<String> = IMAGE_EXTENSIONS.iter().map(|e| e.to_string()).collect();
+    if cfg!(target_os = "linux") {
+        extensions.extend(IMAGE_EXTENSIONS.iter().map(|e| e.to_ascii_uppercase()));
+    }
+    extensions
+}
+
 pub fn is_image(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
@@ -171,6 +183,16 @@ mod tests {
                     .replace('\\', "/")
             })
             .collect()
+    }
+
+    #[test]
+    fn dialog_filter_offers_upper_case_extensions_on_linux() {
+        let extensions = dialog_extensions();
+        assert!(extensions.iter().any(|e| e == "jpg"));
+        assert_eq!(
+            extensions.iter().any(|e| e == "JPG"),
+            cfg!(target_os = "linux")
+        );
     }
 
     #[test]

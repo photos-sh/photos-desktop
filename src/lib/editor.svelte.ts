@@ -1,6 +1,7 @@
 // The editor view's state: the open photo, its steps, and what is running.
 
 import { core as realCore, toAppError, type Core } from "./ipc";
+import { selectShape } from "./operations";
 import type {
   AppError,
   CheckReport,
@@ -9,6 +10,7 @@ import type {
   Operation,
   Point,
   SelectPick,
+  SelectShape,
   Stroke,
 } from "./types";
 
@@ -137,8 +139,9 @@ export class EditorStore {
   }
 
   /** Cuts out the object at the points clicked. `auto` takes the surest of
-   *  the model's answers and is the API's default, so it is not sent. */
-  select(pick: SelectPick = "auto"): Promise<boolean> {
+   *  the model's answers and is the API's default, so it is not sent; nor
+   *  is a shape that changes nothing. */
+  select(pick: SelectPick = "auto", shape?: SelectShape): Promise<boolean> {
     const points = $state.snapshot(this.points);
     return this.#do("Cutting out the object…", async () => {
       this.#show(
@@ -146,6 +149,7 @@ export class EditorStore {
           tool: "select",
           points,
           ...(pick !== "auto" ? { pick } : {}),
+          ...(shape ? selectShape(shape) : {}),
         }),
       );
     });

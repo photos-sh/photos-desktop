@@ -301,7 +301,26 @@ export type Point = [number, number];
 export type EditorTool =
   | { tool: "operation"; operation: Operation }
   | { tool: "erase"; strokes: Stroke[]; format?: Format; quality?: number }
-  | { tool: "select"; points: Point[]; pick?: SelectPick };
+  | {
+      tool: "select";
+      points: Point[];
+      pick?: SelectPick;
+      /** Treat everything selected as one object. Sent only when true. */
+      single?: boolean;
+      /** The edge controls of remove background. Sent only when not 0. */
+      shift?: number;
+      hardness?: number;
+      smooth?: number;
+    };
+
+/** How Select object shapes its cutout: as one object, and its edge. An
+ *  empty edge field is 0, which changes nothing. */
+export interface SelectShape {
+  single: boolean;
+  shift: number | null;
+  hardness: number | null;
+  smooth: number | null;
+}
 
 export type Severity = "info" | "warning" | "error";
 

@@ -162,6 +162,16 @@ describe("EditorStore", () => {
     core.editorApply.mockResolvedValue(editorSnapshot(2));
     await store.select("largest");
     expect(core.editorApply).toHaveBeenLastCalledWith({ tool: "select", points: [[10, 10]], pick: "largest" });
+
+    // One object with a crisp edge; an edge control at 0 or empty is not sent.
+    store.addPoint([10, 10]);
+    core.editorApply.mockResolvedValue(editorSnapshot(3));
+    await store.select("auto", { single: true, shift: 0, hardness: 100, smooth: null });
+    expect(core.editorApply).toHaveBeenLastCalledWith({ tool: "select", points: [[10, 10]], single: true, hardness: 100 });
+    store.addPoint([10, 10]);
+    core.editorApply.mockResolvedValue(editorSnapshot(4));
+    await store.select("auto", { single: false, shift: null, hardness: null, smooth: null });
+    expect(core.editorApply).toHaveBeenLastCalledWith({ tool: "select", points: [[10, 10]] });
   });
 
   it("keeps the points when nothing is found there, and takes no more than the API does", async () => {

@@ -153,7 +153,9 @@ and (advanced) the API's base URL.
   editor cannot use as a step, so it is offered in Batch only.
 - **Select object** takes up to 32 clicks. A click can mean a part or the
   whole thing; you can ask for the smallest or the largest answer. On large
-  photos its edges are softer than Remove background's.
+  photos its edges are softer than Remove background's unless Edge hardness
+  is set. *One object* closes the line the model can leave between a bottle
+  and its box.
 - HEIC photos cannot be shown in the app (the system web view has no
   decoder), but they are processed like any other, and the results are
   shown. TIFF files are converted for display.
